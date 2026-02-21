@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prolly Tree 可视化学习</title>
+</head>
+
+<body>
+  <div class="app">
+    <!-- 标题 -->
+    <div class="header">
+      <h1>Prolly Tree 可视化学习</h1>
+      <p>概率 B 树 (Probabilistic B-Tree) —— 结合 B-Tree 的高效查询与 Merkle Tree 的内容寻址，实现「数据版本控制」的核心数据结构</p>
+    </div>
+
+    <!-- Tab 导航 -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="explorer">基础探索</button>
+      <button class="tab-btn" data-tab="history">历史无关性</button>
+      <button class="tab-btn" data-tab="diff">高效 Diff</button>
+      <button class="tab-btn" data-tab="chunking">概率性分块</button>
+    </div>
+
+    <!-- ============== Demo 1: 基础探索 ============== -->
+    <div class="tab-panel active" id="panel-explorer">
+      <div class="card">
+        <h3>交互式 Prolly Tree 探索器</h3>
+        <p class="card-description">添加和删除键值对，观察 Prolly Tree 如何自动构建和重新组织节点。每个节点显示其包含的键和 Merkle 哈希值。</p>
+
+        <div class="controls">
+          <input type="text" id="explorer-key" placeholder="键（如 apple）" style="width: 140px">
+          <input type="text" id="explorer-val" placeholder="值（如 苹果）" style="width: 140px">
+          <button class="btn btn-primary" id="explorer-add">添加</button>
+          <button class="btn" id="explorer-fill">填充示例数据</button>
+          <button class="btn" id="explorer-clear">清空</button>
+        </div>
+
+        <div class="range-group">
+          <label>目标位数 (targetBits)：</label>
+          <input type="range" id="explorer-bits" min="1" max="4" value="2" step="1">
+          <span id="explorer-bits-label">2（平均块大小 ≈ 4）</span>
+        </div>
+
+        <div id="explorer-stats" class="stats-bar"></div>
+        <div id="explorer-entries" class="entry-list"></div>
+        <div id="explorer-tree" class="tree-container"></div>
+      </div>
+    </div>
+
+    <!-- ============== Demo 2: 历史无关性 ============== -->
+    <div class="tab-panel" id="panel-history">
+      <div class="card">
+        <h3>历史无关性 (History Independence)</h3>
+        <p class="card-description">
+          这是 Prolly Tree 最神奇的特性：<strong>相同的数据集，无论以何种顺序插入，总会产生完全相同的树结构。</strong>
+          下面我们用两种不同的插入顺序构建树，然后比较它们的根哈希。
+        </p>
+        <button class="btn btn-primary" id="hi-run">🔀 重新随机排列并比较</button>
+      </div>
+
+      <div class="side-by-side">
+        <div class="card">
+          <h3>树 A — 字母序插入</h3>
+          <div id="hi-order1" class="order-display"></div>
+          <div id="hi-tree1" class="tree-container"></div>
+        </div>
+        <div class="card">
+          <h3>树 B — 随机序插入</h3>
+          <div id="hi-order2" class="order-display"></div>
+          <div id="hi-tree2" class="tree-container"></div>
+        </div>
+      </div>
+
+      <div id="hi-result"></div>
+    </div>
+
+    <!-- ============== Demo 3: 高效 Diff ============== -->
+    <div class="tab-panel" id="panel-diff">
+      <div class="card">
+        <h3>高效 Diff — Merkle 哈希跳过</h3>
+        <p class="card-description">
+          对比两棵包含大量数据的 Prolly Tree 时，从根节点开始逐层比较哈希值。
+          <strong>哈希相同的子树直接跳过（绿色），只需深入检查哈希不同的路径（红色）。</strong>
+          操作：仅将 orange（橙子）修改为 orange（血橙）—— 一个极小的局部改动。
+        </p>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot dot-red"></div> 需要检查（哈希不同）</div>
+          <div class="legend-item"><div class="legend-dot dot-green"></div> 直接跳过（哈希匹配）</div>
+          <div class="legend-item"><div class="legend-dot dot-normal"></div> 未参与比较</div>
+        </div>
+      </div>
+
+      <div id="diff-stats"></div>
+
+      <div class="side-by-side">
+        <div class="card">
+          <div id="diff-tree-a" class="tree-container"></div>
+        </div>
+        <div class="card">
+          <div id="diff-tree-b" class="tree-container"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>变更列表</h3>
+        <div id="diff-changes"></div>
+      </div>
+    </div>
+
+    <!-- ============== Demo 4: 概率性分块 ============== -->
+    <div class="tab-panel" id="panel-chunking">
+      <div class="card">
+        <h3>概率性分块 (Probabilistic Chunking)</h3>
+        <p class="card-description">
+          Prolly Tree 的核心机制：对每个已排序的条目计算哈希值，当哈希值的最低若干位满足特定模式时，标记为块边界。
+          这种<strong>内容定义分块 (Content-Defined Chunking)</strong> 确保了边界仅取决于数据内容，而非位置或插入顺序。
+          调整「目标位数」观察不同参数对分块粒度的影响。
+        </p>
+
+        <div class="range-group">
+          <label>目标位数 (targetBits)：</label>
+          <input type="range" id="chunk-bits" min="1" max="4" value="2" step="1">
+          <span id="chunk-bits-label">2（平均块大小 ≈ 4）</span>
+        </div>
+      </div>
+
+      <!-- 动画演示区 -->
+      <div class="card">
+        <h3>逐步动画演示</h3>
+        <p class="card-description">
+          点击「开始动画」，观察算法如何逐个处理已排序的条目：计算哈希 → 检查低位 → 判定是否切分。
+        </p>
+        <div class="controls">
+          <button class="btn btn-primary" id="anim-start">▶ 开始动画</button>
+          <button class="btn" id="anim-step">⏭ 单步</button>
+          <button class="btn" id="anim-reset">↺ 重置</button>
+          <div class="range-group" style="margin:0; margin-left:16px;">
+            <label>速度：</label>
+            <input type="range" id="anim-speed" min="200" max="2000" value="800" step="100">
+            <span id="anim-speed-label">800ms</span>
+          </div>
+        </div>
+
+        <!-- 当前步骤说明 -->
+        <div id="anim-narration" class="anim-narration"></div>
+
+        <!-- 动画主区域：条目带 + 当前块收集器 -->
+        <div id="anim-stage" class="anim-stage">
+          <div id="anim-entries" class="anim-entries"></div>
+          <div id="anim-chunks" class="anim-chunks"></div>
+        </div>
+
+        <!-- 哈希计算详情 -->
+        <div id="anim-hash-detail" class="anim-hash-detail"></div>
+      </div>
+
+      <div class="card">
+        <h3>分块结果（静态视图）</h3>
+        <p class="card-description">每个条目下方显示其哈希值的低位。标记 ✂️ 的位置表示命中了边界条件，在此处切分。不同颜色的底边代表不同的块。</p>
+        <div id="chunk-viz"></div>
+      </div>
+
+      <div class="card">
+        <h3>由此分块构建的树</h3>
+        <div id="chunk-tree" class="tree-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
+</html>
